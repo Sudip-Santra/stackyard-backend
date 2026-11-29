@@ -10,7 +10,9 @@ The primary documentation lives in the **UI repository**, [stackyard-frontend](h
   failure handling, trade-offs, 7-day history definition
 - [AI_USAGE.md](https://github.com/Sudip-Santra/stackyard-frontend/blob/main/AI_USAGE.md) — AI tools used and how the output was verified
 
-Hosted on **Render** (free tier) — URLs to be added after deployment.
+Hosted on **Render** (free tier): API <https://stackyard-api-rwrq.onrender.com> · Swagger <https://stackyard-api-rwrq.onrender.com/docs> ·
+health <https://stackyard-api-rwrq.onrender.com/health/> · UI <https://stackyard-kb2n.onrender.com>. Deployment details and local-vs-hosted differences:
+[UI README → Deployment](https://github.com/Sudip-Santra/stackyard-frontend#deployment).
 
 ## Requirements
 
