@@ -39,3 +39,21 @@ class HealthHostTests(TestCase):
     def test_other_paths_still_validate_host(self):
         res = self.client.get("/api/auth/me", HTTP_HOST="evil.example")
         self.assertEqual(res.status_code, 400)
+
+
+class HomePageTests(TestCase):
+    def test_html_landing_page(self):
+        res = self.client.get("/", HTTP_ACCEPT="text/html")
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode()
+        self.assertIn("Welcome to the Stackyard API", html)
+        self.assertIn('href="/docs"', html)
+        self.assertIn("/api/warehouse/load", html)  # generated from the schema
+        self.assertIn("Operational", html)
+
+    def test_json_for_api_clients(self):
+        res = self.client.get("/", HTTP_ACCEPT="application/json")
+        body = res.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["links"]["docs"], "/docs")
+        self.assertIn("POST /api/auth/login", body["endpoints"]["Auth"])

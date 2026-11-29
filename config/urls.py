@@ -5,9 +5,11 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+from apps.core.home import home
 from apps.core.views import health
 
 urlpatterns = [
+    path("", home, name="home"),
     path("health/", health, name="health"),
     path("api/", include("apps.accounts.urls")),
     path("api/", include("apps.warehouse.urls")),
