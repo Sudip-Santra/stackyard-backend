@@ -27,3 +27,15 @@ class HealthTests(TestCase):
 
     def test_no_auth_required(self):
         self.assertEqual(self.client.get("/health/").status_code, 200)
+
+
+class HealthHostTests(TestCase):
+    def test_health_answers_for_unlisted_host(self):
+        # e.g. a platform health checker calling the instance's internal address
+        res = self.client.get("/health/", HTTP_HOST="10.0.0.12:10000")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["status"], "ok")
+
+    def test_other_paths_still_validate_host(self):
+        res = self.client.get("/api/auth/me", HTTP_HOST="evil.example")
+        self.assertEqual(res.status_code, 400)

@@ -69,6 +69,8 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
+    # Answers /health/ before Host validation (platform probes use internal hosts).
+    "apps.core.health_middleware.HealthCheckMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "apps.core.middleware.RequestContextMiddleware",
     "django.middleware.security.SecurityMiddleware",
