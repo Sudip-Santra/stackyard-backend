@@ -155,7 +155,31 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Set to true only when running behind a trusted reverse proxy (e.g. Render).
+# Then the client IP comes from X-Forwarded-For and HTTPS from X-Forwarded-Proto.
 TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", default=False)
+if TRUST_X_FORWARDED_FOR:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Hardening when not in debug (hosted). Local evaluation runs over plain http,
+# so nothing here forces HTTPS redirects.
+if not DEBUG:
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    SECURE_REFERRER_POLICY = "same-origin"
+
+# Any other cookies follow the session cookie's Secure setting.
+SESSION_COOKIE_SECURE = AUTH_COOKIE_SECURE
+CSRF_COOKIE_SECURE = AUTH_COOKIE_SECURE
+# HSTS (seconds). 0 locally; set e.g. 31536000 on the HTTPS deployment.
+SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "0"))
+# Render redirects http -> https at its edge; opt in to also redirect in Django.
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=False)
+SILENCED_SYSTEM_CHECKS = [
+    # We don't control sibling subdomains of the host (e.g. *.onrender.com),
+    # so HSTS includeSubDomains/preload must stay off.
+    "security.W005",
+    "security.W021",
+] + ([] if SECURE_SSL_REDIRECT else ["security.W008"])
 
 # OpenAPI schema + Swagger UI (/docs) and ReDoc (/redoc), like FastAPI.
 SPECTACULAR_SETTINGS = {
