@@ -11,6 +11,7 @@ Database selection:
 """
 
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -58,10 +59,15 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "drf_spectacular",
+    "apps.accounts",
+    "apps.activity",
 ]
+
+AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
+    "apps.core.middleware.RequestContextMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -94,10 +100,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 SQLITE_PATH = os.environ.get("SQLITE_PATH") or str(BASE_DIR / "db.sqlite3")
 
+# An empty DATABASE_URL counts as unset (falls back to SQLite).
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
 DATABASES = {
-    "default": dj_database_url.config(
-        env="DATABASE_URL",
-        default=f"sqlite:///{Path(SQLITE_PATH).resolve().as_posix()}",
+    "default": dj_database_url.parse(
+        DATABASE_URL or f"sqlite:///{Path(SQLITE_PATH).resolve().as_posix()}",
         conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "60")),
         conn_health_checks=True,
     )
@@ -115,9 +123,26 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
-    "UNAUTHENTICATED_USER": None,
+    # Deny by default: every endpoint needs a valid token unless it opts out.
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.BearerTokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+# Bearer token lifetime (hours). Tokens are stored hashed; sign-out deletes them.
+AUTH_TOKEN_TTL_HOURS = int(os.environ.get("AUTH_TOKEN_TTL_HOURS", "12"))
+
+# Fast hashing for the test suite only (PBKDF2's cost is pointless there).
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "apps.accounts.validators.PasswordPolicyValidator"},
+]
+
+# Set to true only when running behind a trusted reverse proxy (e.g. Render).
+TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", default=False)
 
 # OpenAPI schema + Swagger UI (/docs) and ReDoc (/redoc), like FastAPI.
 SPECTACULAR_SETTINGS = {
@@ -136,6 +161,7 @@ RUNSERVER_PORT = os.environ.get("PORT", "8000")
 CORS_ALLOWED_ORIGINS = env_list(
     "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
 )
+CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 
 # --------------------------------------------------------------------------
 # I18N / static

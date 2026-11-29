@@ -15,6 +15,7 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env        # optional; edit values as needed
 python manage.py migrate --noinput
+python manage.py seed_demo            # demo accounts from EVAL_* (safe to re-run)
 python manage.py runserver            # uses HOST/PORT from .env (default 127.0.0.1:8000)
 ```
 
@@ -44,11 +45,52 @@ uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --reload   # ASGI, 
 Local evaluation uses SQLite via `SQLITE_PATH`. The hosted deployment uses PostgreSQL
 via `DATABASE_URL`, because free hosts have ephemeral filesystems.
 
+## Demo accounts
+
+`python manage.py seed_demo` creates or updates the three demo accounts from environment
+variables (it is listed in `evaluation.json` as a setup command):
+
+| Role       | Username (default) | Variables |
+| ---------- | ------------------ | --------- |
+| Admin      | `demo_admin`       | `EVAL_ADMIN_USERNAME`, `EVAL_ADMIN_PASSWORD` |
+| Auditor    | `demo_auditor`     | `EVAL_AUDITOR_USERNAME`, `EVAL_AUDITOR_PASSWORD` |
+| Technician | `demo_technician`  | `EVAL_TECHNICIAN_USERNAME`, `EVAL_TECHNICIAN_PASSWORD` |
+
+- Idempotent: re-running never duplicates accounts; it restores each demo account's role and
+  access and applies the password from the environment.
+- Non-demo accounts are never modified or deleted. There is no destructive reset.
+- Passwords must be 12–128 characters with no whitespace. They are never printed or logged.
+- If a password variable is missing for an account that doesn't exist yet, the command fails
+  without writing anything.
+
+For local development put disposable values in `.env` (see `.env.example`). Hosted passwords are
+different, set only in the hosting provider's environment, and never committed.
+
 ## Endpoints
 
-| Method | Path       | Auth | Description |
-| ------ | ---------- | ---- | ----------- |
-| GET    | `/health/` | none | Readiness probe. `200` with `{"status":"ok"}` when the API and database respond; `503` with `{"status":"degraded"}` when the database is unreachable. Includes DB engine and query latency. |
+All `/api/*` endpoints require `Authorization: Bearer <token>` unless noted. Errors always
+look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
+
+| Method | Path | Who | Description |
+| ------ | ---- | --- | ----------- |
+| GET  | `/health/` | public | Readiness: `200` when API + DB respond, `503` otherwise |
+| POST | `/api/auth/login` | public | `{username, password}` → `{token, expiresAt, user}` |
+| POST | `/api/auth/logout` | any signed-in | Revokes the current token |
+| GET  | `/api/auth/me` | any signed-in | Current user |
+| GET / POST | `/api/users` | admin | List / create users |
+| GET / PATCH | `/api/users/{id}` | admin | Get / update name and role |
+| POST | `/api/users/{id}/password` | admin | Set a new password; revokes that user's sessions |
+| POST | `/api/users/{id}/access` | admin | `{isActive}` remove / restore access; revokes sessions |
+
+### Auth and roles
+
+- Bearer tokens are random, stored **hashed** (SHA-256), expire after `AUTH_TOKEN_TTL_HOURS` (default 12).
+- Role checks are DRF permission classes in `apps/core/permissions.py` (admin, auditor, technician).
+  Every endpoint requires authentication by default; public ones opt out explicitly.
+- Safeguards: admins can't change their own role or access; the last active admin can't be demoted
+  or deactivated; removing access or resetting a password signs the user out everywhere.
+- Every sign-in, sign-out, user change, failure and permission denial is written to the activity log
+  (`apps/activity`) with request id, session ref, IP and device.
 
 ## Tests
 
