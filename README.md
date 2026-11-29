@@ -2,6 +2,16 @@
 
 Django REST Framework API for the Stackyard warehouse management system.
 
+The primary documentation lives in the **UI repository**, [stackyard-frontend](https://github.com/Sudip-Santra/stackyard-frontend):
+
+- [README](https://github.com/Sudip-Santra/stackyard-frontend#readme) — overview, setup for both apps, environment variables, Playwright tests
+  and recorded results, known limitations
+- [DESIGN.md](https://github.com/Sudip-Santra/stackyard-frontend/blob/main/DESIGN.md) — architecture, data model, permissions, validation,
+  failure handling, trade-offs, 7-day history definition
+- [AI_USAGE.md](https://github.com/Sudip-Santra/stackyard-frontend/blob/main/AI_USAGE.md) — AI tools used and how the output was verified
+
+Hosted on **Render** (free tier) — URLs to be added after deployment.
+
 ## Requirements
 
 - Python **3.11** (3.11.x tested)
