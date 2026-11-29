@@ -5,12 +5,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import IsAdmin
+from apps.core.serializers import ErrorSerializer
 
 from . import services
 from .models import User
 from .serializers import (
     AccessSerializer,
-    ErrorSerializer,
     LoginRequestSerializer,
     LoginResponseSerializer,
     PasswordSerializer,

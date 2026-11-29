@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class ActivityEntry(models.Model):
@@ -18,7 +19,7 @@ class ActivityEntry(models.Model):
         SUCCESS = "success", "Success"
         FAILURE = "failure", "Failure"
 
-    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
     module = models.CharField(max_length=16, choices=Module.choices)
     action = models.CharField(max_length=40)
     outcome = models.CharField(max_length=8, choices=Outcome.choices, default=Outcome.SUCCESS)

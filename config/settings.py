@@ -61,6 +61,8 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.accounts",
     "apps.activity",
+    "apps.warehouse",
+    "apps.shuttle",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

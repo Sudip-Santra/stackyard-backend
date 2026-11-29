@@ -59,10 +59,3 @@ class PasswordSerializer(serializers.Serializer):
 
 class AccessSerializer(serializers.Serializer):
     isActive = serializers.BooleanField()
-
-
-class ErrorSerializer(serializers.Serializer):
-    """Shape of every error response."""
-
-    detail = serializers.CharField()
-    fieldErrors = serializers.DictField(child=serializers.CharField())

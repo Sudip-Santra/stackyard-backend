@@ -18,20 +18,29 @@ Rules:
   * A missing password is an error only when the account doesn't exist yet
     (there would be no way to sign in); otherwise the current password is kept.
 
-Warehouse, shuttle and occupancy-history seeding is added here as those apps land.
+Demo stock (pallets, movements, matching activity entries) is created only when
+the warehouse has never held a pallet, so re-running never duplicates stock and
+never overwrites real operations. The floor (25 locations) and shuttle SH-01 come
+from migrations.
 """
 
 import os
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.activity.services import record_activity
 from apps.core.permissions import Role
+from apps.shuttle.models import Shuttle
+from apps.warehouse.models import Movement, Pallet
+
+from ._demo_stock import DEPARTED, IN_STOCK
 
 
 @dataclass(frozen=True)
@@ -63,8 +72,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self._validate_env()
         with transaction.atomic():
-            for account in DEMO_ACCOUNTS:
-                self._upsert_account(account)
+            users = {account.role: self._upsert_account(account) for account in DEMO_ACCOUNTS}
+            self._seed_stock(users)
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
 
     # ------------------------------------------------------------------
@@ -137,3 +146,58 @@ class Command(BaseCommand):
         else:
             state = "unchanged"
         self.stdout.write(f"  {account.role:<10} {user.username:<20} {state}")
+        return user
+
+    # ------------------------------------------------------------------
+
+    def _seed_stock(self, users: dict[str, User]) -> None:
+        if Pallet.objects.exists():
+            self.stdout.write("  stock      existing data kept (demo stock not re-seeded)")
+            return
+
+        now = timezone.now()
+        ago = lambda hours: now - timedelta(hours=hours)  # noqa: E731
+        shuttle = Shuttle.primary()
+        events = []  # (time, kind, pallet, location, actor)
+
+        for number, barcode, product, qty, loc, loaded_h, loader in IN_STOCK:
+            pallet = Pallet.objects.create(
+                pallet_number=number, barcode=barcode, product=product, quantity=qty,
+                location_id=loc, loaded_at=ago(loaded_h), loaded_by=users[loader],
+            )
+            events.append((ago(loaded_h), "load", pallet, loc, users[loader]))
+
+        for number, barcode, product, qty, loc, loaded_h, loader, unloaded_h in DEPARTED:
+            pallet = Pallet.objects.create(
+                pallet_number=number, barcode=barcode, product=product, quantity=qty,
+                status=Pallet.Status.UNLOADED, location=None,
+                loaded_at=ago(loaded_h), loaded_by=users[loader],
+                unloaded_at=ago(unloaded_h), unloaded_by=users[loader],
+            )
+            events.append((ago(loaded_h), "load", pallet, loc, users[loader]))
+            events.append((ago(unloaded_h), "unload", pallet, loc, users[loader]))
+
+        for at, kind, pallet, loc, actor in sorted(events, key=lambda e: e[0]):
+            Movement.objects.create(type=kind, pallet=pallet, location_id=loc, performed_by=actor, at=at)
+            loading = kind == "load"
+            record_activity(
+                module="stock", action="pallet_loaded" if loading else "pallet_unloaded", actor=actor, at=at,
+                summary=f"{pallet.pallet_number} loaded to {loc}" if loading
+                else f"{pallet.pallet_number} unloaded from {loc} to A1",
+                target=("pallet", pallet.pallet_number, pallet.product),
+                changes=[{"field": f"Location {loc}", "from": "Free" if loading else pallet.pallet_number,
+                          "to": pallet.pallet_number if loading else "Free"}],
+                metadata={"Pallet number": pallet.pallet_number, "Barcode": pallet.barcode,
+                          "Item": pallet.product, "Quantity": pallet.quantity, "Location": loc,
+                          "Source": "seed_demo"},
+            )
+            record_activity(
+                module="shuttle", action="shuttle_transfer", actor=actor, at=at,
+                summary=f"{shuttle.code} moved {pallet.pallet_number}: "
+                + (f"A1 → {loc}" if loading else f"{loc} → A1"),
+                target=("pallet", pallet.pallet_number, pallet.product),
+                metadata={"Shuttle": shuttle.code, "From": "A1" if loading else loc,
+                          "To": loc if loading else "A1", "Reason": "Load" if loading else "Unload",
+                          "Source": "seed_demo"},
+            )
+        self.stdout.write(f"  stock      {len(IN_STOCK)} pallets in stock, {len(events)} movements")

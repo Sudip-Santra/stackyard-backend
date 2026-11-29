@@ -10,6 +10,8 @@ from apps.core.views import health
 urlpatterns = [
     path("health/", health, name="health"),
     path("api/", include("apps.accounts.urls")),
+    path("api/", include("apps.warehouse.urls")),
+    path("api/", include("apps.shuttle.urls")),
     # API docs (FastAPI-style): /docs (Swagger UI), /redoc, /openapi.json
     path("openapi.json", SpectacularJSONAPIView.as_view(), name="openapi-schema"),
     path("docs", SpectacularSwaggerView.as_view(url_name="openapi-schema"), name="docs"),

@@ -62,6 +62,8 @@ variables (it is listed in `evaluation.json` as a setup command):
 - Passwords must be 12–128 characters with no whitespace. They are never printed or logged.
 - If a password variable is missing for an account that doesn't exist yet, the command fails
   without writing anything.
+- Demo stock (11 pallets in stock plus some departed ones, with movements and activity) is created
+  only when the warehouse has never held a pallet, so real operations are never overwritten.
 
 For local development put disposable values in `.env` (see `.env.example`). Hosted passwords are
 different, set only in the hosting provider's environment, and never committed.
@@ -81,6 +83,21 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 | GET / PATCH | `/api/users/{id}` | admin | Get / update name and role |
 | POST | `/api/users/{id}/password` | admin | Set a new password; revokes that user's sessions |
 | POST | `/api/users/{id}/access` | admin | `{isActive}` remove / restore access; revokes sessions |
+| GET  | `/api/warehouse` | any signed-in | Floor snapshot: in-stock pallets, shuttle, occupied/free counts (UI polls every 5 s) |
+| POST | `/api/warehouse/load` | admin, technician | `{palletNumber, barcode, product, quantity, location}` → pallet (201) |
+| POST | `/api/warehouse/locations/{code}/unload` | admin, technician | Returns the pallet to A1; it leaves stock |
+| GET  | `/api/warehouse/movements?limit=20` | any signed-in | Recent shuttle movements |
+| GET  | `/api/shuttle` | any signed-in | Shuttle id, status, battery %, position |
+
+### Warehouse rules
+
+- The 25 locations (A1 = transfer point) and shuttle `SH-01` are created by migrations.
+- Integrity is enforced by database constraints, not only application checks: one in-stock
+  pallet per location; in-stock pallet numbers and barcodes are unique; in-stock pallets are never
+  at A1; quantity 1–100,000.
+- Load/unload run in one transaction that locks the location row. A lost race surfaces as
+  `409 Conflict` (never a partial write). Unloaded pallets are kept (`status=unloaded`) for history.
+- A shuttle in `fault` status blocks stock operations (`409`).
 
 ### Auth and roles
 

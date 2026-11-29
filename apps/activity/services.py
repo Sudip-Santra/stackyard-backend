@@ -25,10 +25,13 @@ def record_activity(
     changes: list[dict[str, Any]] | None = None,
     metadata: dict[str, Any] | None = None,
     attempted_username: str = "",
+    at=None,
 ) -> ActivityEntry:
     ctx = get_context()
     target_type, target_id, target_label = (tuple(target) + ("",) * 3)[:3] if target else ("", "", "")
+    extra = {"at": at} if at is not None else {}
     return ActivityEntry.objects.create(
+        **extra,
         module=module,
         action=action,
         outcome=outcome,

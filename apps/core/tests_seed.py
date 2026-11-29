@@ -91,3 +91,27 @@ class SeedDemoTests(TestCase):
         for key in ("EVAL_ADMIN_PASSWORD", "EVAL_AUDITOR_PASSWORD", "EVAL_TECHNICIAN_PASSWORD"):
             self.assertNotIn(ENV[key], output)
             self.assertNotIn(ENV[key], logged)
+
+
+class SeedStockTests(TestCase):
+    def test_seeds_stock_once_and_never_duplicates(self):
+        from apps.warehouse.models import Movement, Pallet
+
+        seed()
+        in_stock = Pallet.objects.filter(status="in_stock").count()
+        moves = Movement.objects.count()
+        self.assertEqual(in_stock, 11)
+        self.assertGreater(moves, in_stock)
+        seed()
+        self.assertEqual(Pallet.objects.filter(status="in_stock").count(), in_stock)
+        self.assertEqual(Movement.objects.count(), moves)
+
+    def test_existing_stock_is_never_touched(self):
+        from django.utils import timezone
+
+        from apps.warehouse.models import Pallet
+
+        Pallet.objects.create(pallet_number="REAL-1", barcode="9999999", product="Real", quantity=1,
+                              location_id="C3", loaded_at=timezone.now())
+        seed()
+        self.assertEqual(list(Pallet.objects.values_list("pallet_number", flat=True)), ["REAL-1"])
