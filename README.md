@@ -91,6 +91,7 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 | GET  | `/api/shuttle` | any signed-in | Shuttle id, status, battery %, position |
 | GET  | `/api/dashboard` | admin, auditor | Occupied/free, utilization, units in stock, 24h movements, per-row occupancy, oldest pallet |
 | GET  | `/api/dashboard/history` | admin, auditor | Occupied vs free for the last 7 days (6 past days + today live) |
+| GET  | `/api/activity` | admin, auditor | Audit log. Filters: `from`, `to` (ISO 8601), `modules` (`auth,stock,shuttle,users`), `outcome` (`success`/`failure`), `q` (search), `offset`, `limit` (≤ 5000). Returns `{items, total, moduleCounts}` |
 
 ### Occupancy history (dashboard chart)
 
