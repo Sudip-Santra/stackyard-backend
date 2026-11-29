@@ -92,7 +92,7 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 
 | Method | Path | Who | Description |
 | ------ | ---- | --- | ----------- |
-| GET  | `/` | public | Landing page: status, links to Swagger/ReDoc/OpenAPI and the app, all endpoints (JSON with `Accept: application/json`) |
+| GET  | `/` | public | Landing page: status and links to Swagger UI, OpenAPI JSON and the app (JSON with `Accept: application/json`) |
 | GET  | `/health/` | public | Readiness: `200` when API + DB respond, `503` otherwise |
 | POST | `/api/auth/login` | public | `{username, password}` → `{expiresAt, user}` and sets the HttpOnly session cookie |
 | POST | `/api/auth/logout` | any signed-in | Revokes the session and clears the cookie |

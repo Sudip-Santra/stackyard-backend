@@ -48,7 +48,7 @@ class HomePageTests(TestCase):
         html = res.content.decode()
         self.assertIn("Welcome to the Stackyard API", html)
         self.assertIn('href="/docs"', html)
-        self.assertIn("/api/warehouse/load", html)  # generated from the schema
+        self.assertNotIn("/redoc", html)
         self.assertIn("Operational", html)
 
     def test_json_for_api_clients(self):
@@ -56,4 +56,4 @@ class HomePageTests(TestCase):
         body = res.json()
         self.assertEqual(body["status"], "ok")
         self.assertEqual(body["links"]["docs"], "/docs")
-        self.assertIn("POST /api/auth/login", body["endpoints"]["Auth"])
+        self.assertNotIn("endpoints", body)
