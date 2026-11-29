@@ -28,7 +28,8 @@ class LoginRequestSerializer(serializers.Serializer):
 
 
 class LoginResponseSerializer(serializers.Serializer):
-    token = serializers.CharField(help_text="Bearer token. Send as `Authorization: Bearer <token>`.")
+    """The session token itself is only sent as an HttpOnly cookie, never in the body."""
+
     expiresAt = serializers.DateTimeField()
     user = UserSerializer()
 

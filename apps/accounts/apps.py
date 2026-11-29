@@ -7,5 +7,5 @@ class AccountsConfig(AppConfig):
     label = "accounts"
 
     def ready(self) -> None:
-        # Registers the OpenAPI description of BearerTokenAuthentication (/docs "Authorize").
+        # Registers the OpenAPI description of the session cookie / Bearer auth for /docs.
         from . import schema  # noqa: F401

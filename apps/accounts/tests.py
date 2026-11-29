@@ -1,6 +1,7 @@
 from datetime import timedelta
 
-from django.test import TestCase
+from django.conf import settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -40,18 +41,23 @@ class Base(TestCase):
 
 
 class LoginTests(Base):
-    def test_login_success_returns_token_and_user(self):
+    def test_login_sets_httponly_cookie_and_returns_user_without_token(self):
         res = self.login("admin1")
         self.assertEqual(res.status_code, 200)
         body = res.json()
         self.assertEqual(body["user"]["username"], "admin1")
         self.assertEqual(body["user"]["role"], "admin")
         self.assertNotIn("password", body["user"])
-        # Token works and is stored hashed, never in plain text.
-        self.assertFalse(AuthToken.objects.filter(key_hash=body["token"]).exists())
-        me = APIClient()
-        me.credentials(HTTP_AUTHORIZATION=f"Bearer {body['token']}")
-        self.assertEqual(me.get("/api/auth/me").json()["username"], "admin1")
+        self.assertNotIn("token", body)  # never exposed to JavaScript
+
+        cookie = res.cookies[settings.AUTH_COOKIE_NAME]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertAlmostEqual(int(cookie["max-age"]), 7 * 24 * 3600, delta=5)
+        # Stored hashed, never in plain text.
+        self.assertFalse(AuthToken.objects.filter(key_hash=cookie.value).exists())
+        # The client now carries the cookie: authenticated without any header.
+        self.assertEqual(self.client.get("/api/auth/me").json()["username"], "admin1")
         entry = self.last_activity()
         self.assertEqual((entry.action, entry.outcome, entry.actor_id), ("login", "success", self.admin.id))
         self.assertTrue(entry.session_ref.startswith("ses_"))
@@ -238,3 +244,63 @@ class UserAdminTests(Base):
 
     def test_unknown_user_is_404(self):
         self.assertEqual(self.api.get("/api/users/99999").status_code, 404)
+
+
+class CookieSessionTests(Base):
+    UI = "http://127.0.0.1:5173"
+
+    def cookie_client(self, user=None):
+        """A browser-like client holding only the session cookie."""
+        c = APIClient()
+        if user is not None:
+            _, raw = AuthToken.issue(user)
+            c.cookies[settings.AUTH_COOKIE_NAME] = raw
+        return c
+
+    def test_token_lifetime_comes_from_settings(self):
+        token, _ = AuthToken.issue(self.admin)
+        days = (token.expires_at - token.created_at).total_seconds() / 86400
+        self.assertAlmostEqual(days, settings.AUTH_TOKEN_TTL_DAYS, places=2)
+
+    @override_settings(AUTH_TOKEN_TTL_DAYS=2)
+    def test_ttl_is_configurable(self):
+        res = self.login("admin1")
+        self.assertAlmostEqual(int(res.cookies[settings.AUTH_COOKIE_NAME]["max-age"]), 2 * 24 * 3600, delta=5)
+
+    def test_cookie_authenticates_reads_without_origin(self):
+        self.assertEqual(self.cookie_client(self.admin).get("/api/users").status_code, 200)
+
+    def test_cookie_write_requires_trusted_origin(self):
+        c = self.cookie_client(self.admin)
+        body = {"username": "x.user", "fullName": "X", "role": "auditor", "password": "a-long-password-1"}
+        # No Origin/Referer: rejected (could be a forged cross-site form post).
+        self.assertEqual(c.post("/api/users", body, format="json").status_code, 403)
+        # Foreign site: rejected.
+        res = c.post("/api/users", body, format="json", HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(User.objects.filter(username="x.user").exists())
+        # Our UI: accepted.
+        self.assertEqual(c.post("/api/users", body, format="json", HTTP_ORIGIN=self.UI).status_code, 201)
+
+    def test_bearer_header_needs_no_origin(self):
+        # Not ambient (the caller must attach it explicitly), so not CSRF-able.
+        res = self.as_user(self.admin).post(
+            "/api/users",
+            {"username": "y.user", "fullName": "Y", "role": "auditor", "password": "a-long-password-1"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
+
+    def test_login_from_untrusted_origin_is_rejected(self):
+        res = self.client.post("/api/auth/login", {"username": "admin1", "password": PASSWORD},
+                               format="json", HTTP_ORIGIN="https://evil.example")
+        self.assertEqual(res.status_code, 403)
+        self.assertNotIn(settings.AUTH_COOKIE_NAME, res.cookies)
+
+    def test_logout_clears_cookie_and_revokes_session(self):
+        self.login("admin1")
+        res = self.client.post("/api/auth/logout", HTTP_ORIGIN=self.UI)
+        self.assertEqual(res.status_code, 204)
+        self.assertEqual(res.cookies[settings.AUTH_COOKIE_NAME].value, "")
+        self.assertEqual(AuthToken.objects.filter(user=self.admin).count(), 0)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)

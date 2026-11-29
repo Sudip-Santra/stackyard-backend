@@ -127,14 +127,24 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     # Deny by default: every endpoint needs a valid token unless it opts out.
-    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.BearerTokenAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.SessionTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
-# Bearer token lifetime (hours). Tokens are stored hashed; sign-out deletes them.
-AUTH_TOKEN_TTL_HOURS = int(os.environ.get("AUTH_TOKEN_TTL_HOURS", "12"))
+# Session lifetime in days (token row + cookie). Tokens are stored hashed;
+# sign-out, password reset and access removal revoke them immediately.
+AUTH_TOKEN_TTL_DAYS = int(os.environ.get("AUTH_TOKEN_TTL_DAYS", "7"))
+
+# Session cookie (HttpOnly; JavaScript can't read it).
+AUTH_COOKIE_NAME = os.environ.get("AUTH_COOKIE_NAME", "sy_session")
+# true on HTTPS deployments. Browsers drop Secure cookies on plain-http origins.
+AUTH_COOKIE_SECURE = env_bool("AUTH_COOKIE_SECURE", default=False)
+# "Lax" when UI and API are same-site (local dev, or UI proxying /api).
+# "None" (requires AUTH_COOKIE_SECURE=true) when they are on different sites.
+AUTH_COOKIE_SAMESITE = os.environ.get("AUTH_COOKIE_SAMESITE", "Lax")
+AUTH_COOKIE_DOMAIN = os.environ.get("AUTH_COOKIE_DOMAIN") or None
 
 # Fast hashing for the test suite only (PBKDF2's cost is pointless there).
 if len(sys.argv) > 1 and sys.argv[1] == "test":
@@ -165,6 +175,8 @@ CORS_ALLOWED_ORIGINS = env_list(
     "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
 )
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
+# The UI sends the session cookie with credentials: "include".
+CORS_ALLOW_CREDENTIALS = True
 
 # --------------------------------------------------------------------------
 # I18N / static

@@ -40,6 +40,10 @@ uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --reload   # ASGI, 
 | -------------- | ------ |
 | `HOST`, `PORT` | Default bind address for `manage.py runserver` when none is given. |
 | `WAREHOUSE_TIME_ZONE` | IANA zone for dashboard day boundaries (default `UTC`). |
+| `AUTH_TOKEN_TTL_DAYS` | Session lifetime in days (default `7`). |
+| `AUTH_COOKIE_SECURE` | `true` on HTTPS deployments (default `false` for local http). |
+| `AUTH_COOKIE_SAMESITE` | `Lax` (default; UI and API same-site) or `None` (cross-site, requires Secure). |
+| `CORS_ALLOWED_ORIGINS` | UI origin(s), comma-separated. Also the trusted origins for the CSRF check. |
 | `DATABASE_URL` | If set, used as the database (e.g. `postgres://user:pass@host:5432/stackyard`). |
 | `SQLITE_PATH`  | SQLite file used when `DATABASE_URL` is not set. Default: `./db.sqlite3`. |
 
@@ -71,14 +75,14 @@ different, set only in the hosting provider's environment, and never committed.
 
 ## Endpoints
 
-All `/api/*` endpoints require `Authorization: Bearer <token>` unless noted. Errors always
+All `/api/*` endpoints require a signed-in session unless noted: the `sy_session` HttpOnly cookie set by login (browsers), or `Authorization: Bearer <token>` (API clients/tests). Errors always
 look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 
 | Method | Path | Who | Description |
 | ------ | ---- | --- | ----------- |
 | GET  | `/health/` | public | Readiness: `200` when API + DB respond, `503` otherwise |
-| POST | `/api/auth/login` | public | `{username, password}` → `{token, expiresAt, user}` |
-| POST | `/api/auth/logout` | any signed-in | Revokes the current token |
+| POST | `/api/auth/login` | public | `{username, password}` → `{expiresAt, user}` and sets the HttpOnly session cookie |
+| POST | `/api/auth/logout` | any signed-in | Revokes the session and clears the cookie |
 | GET  | `/api/auth/me` | any signed-in | Current user |
 | GET / POST | `/api/users` | admin | List / create users |
 | GET / PATCH | `/api/users/{id}` | admin | Get / update name and role |
@@ -116,7 +120,13 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 
 ### Auth and roles
 
-- Bearer tokens are random, stored **hashed** (SHA-256), expire after `AUTH_TOKEN_TTL_HOURS` (default 12).
+- Sessions: a random token stored **hashed** (SHA-256) in the database and delivered to the browser
+  only as an **HttpOnly** cookie (`sy_session`, `SameSite=Lax`), so JavaScript/XSS can't read it.
+  Lifetime `AUTH_TOKEN_TTL_DAYS` (default 7) for both token and cookie. Sign-out, password reset and
+  access removal delete the token server-side, so sessions are revocable immediately.
+- CSRF: cookie-authenticated POST/PATCH requests (and login) must carry an `Origin`/`Referer` from
+  `CORS_ALLOWED_ORIGINS` or the API's own origin; otherwise `403`. With `SameSite=Lax`, cross-site
+  form posts don't even carry the cookie.
 - Role checks are DRF permission classes in `apps/core/permissions.py` (admin, auditor, technician).
   Every endpoint requires authentication by default; public ones opt out explicitly.
 - Safeguards: admins can't change their own role or access; the last active admin can't be demoted

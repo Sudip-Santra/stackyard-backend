@@ -4,10 +4,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.origin import check_trusted_origin
 from apps.core.permissions import IsAdmin
 from apps.core.serializers import ErrorSerializer
 
 from . import services
+from .authentication import clear_session_cookie, set_session_cookie
 from .models import User
 from .serializers import (
     AccessSerializer,
@@ -37,25 +39,33 @@ class LoginView(APIView):
 
     @extend_schema(
         tags=["Auth"],
-        summary="Sign in",
+        summary="Sign in (sets the HttpOnly session cookie)",
         auth=[],
         request=LoginRequestSerializer,
         responses={200: LoginResponseSerializer, 400: ERRORS[400], 403: ERRORS[403]},
     )
     def post(self, request):
+        if request.META.get("HTTP_ORIGIN") or request.META.get("HTTP_REFERER"):
+            # Browser request: block login CSRF from untrusted sites.
+            check_trusted_origin(request)
         body = LoginRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         user, token, raw = services.login(**body.validated_data)
-        return Response({"token": raw, "expiresAt": token.expires_at, "user": UserSerializer(user).data})
+        response = Response({"expiresAt": token.expires_at, "user": UserSerializer(user).data})
+        set_session_cookie(response, raw, token.expires_at)
+        return response
 
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Auth"], summary="Sign out (revokes this token)", request=None, responses={204: None, 401: ERRORS[401]})
+    @extend_schema(tags=["Auth"], summary="Sign out (revokes the session, clears the cookie)",
+                   request=None, responses={204: None, 401: ERRORS[401]})
     def post(self, request):
         services.logout(user=request.user, token=request.auth)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_session_cookie(response)
+        return response
 
 
 class MeView(APIView):

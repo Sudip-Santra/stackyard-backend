@@ -1,13 +1,25 @@
+from django.conf import settings
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 
 
-class BearerTokenScheme(OpenApiAuthenticationExtension):
-    target_class = "apps.accounts.authentication.BearerTokenAuthentication"
-    name = "BearerAuth"
+class SessionTokenScheme(OpenApiAuthenticationExtension):
+    """Documents both ways to authenticate in /docs."""
+
+    target_class = "apps.accounts.authentication.SessionTokenAuthentication"
+    name = ["SessionCookie", "BearerAuth"]
 
     def get_security_definition(self, auto_schema):
-        return {
-            "type": "http",
-            "scheme": "bearer",
-            "description": "Paste the `token` returned by POST /api/auth/login.",
-        }
+        return [
+            {
+                "type": "apiKey",
+                "in": "cookie",
+                "name": settings.AUTH_COOKIE_NAME,
+                "description": "HttpOnly cookie set by POST /api/auth/login. "
+                "In Swagger, just call login first; the browser sends the cookie automatically.",
+            },
+            {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "For API clients and tests: the session token as a Bearer header.",
+            },
+        ]

@@ -62,7 +62,7 @@ class AuthToken(models.Model):
             user=user,
             key_hash=_hash(raw),
             ref=f"ses_{secrets.token_hex(5)}",
-            expires_at=timezone.now() + timedelta(hours=settings.AUTH_TOKEN_TTL_HOURS),
+            expires_at=timezone.now() + timedelta(days=settings.AUTH_TOKEN_TTL_DAYS),
         )
         return token, raw
 
