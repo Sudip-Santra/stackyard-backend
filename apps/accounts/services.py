@@ -145,6 +145,9 @@ def create_user(*, actor: User, username: str, full_name: str, role: str, passwo
     meta = {"Username": username, "Role": Role.LABELS.get(role, role)}
     summary = f'Creating user "{username}" failed'
     try:
+        if role not in Role.ASSIGNABLE:
+            raise DomainError("Only Auditor or Technician can be assigned.",
+                              field_errors={"role": "Only Auditor or Technician can be assigned."})
         if User.objects.filter(username=username).exists():
             raise DomainError(
                 "Please fix the highlighted fields.",
@@ -189,6 +192,12 @@ def update_user(*, actor: User, user_id: int, full_name: str | None = None, role
     try:
         if new_role != user.role and user.pk == actor.pk:
             raise DomainError("You can't change your own role.", field_errors={"role": "You can't change your own role."})
+        if new_role != user.role and user.role == Role.ADMIN:
+            msg = "Admin accounts are provisioned at setup; their role can't be changed here."
+            raise DomainError(msg, field_errors={"role": msg})
+        if new_role not in Role.ASSIGNABLE and new_role != user.role:
+            raise DomainError("Only Auditor or Technician can be assigned.",
+                              field_errors={"role": "Only Auditor or Technician can be assigned."})
         if new_role != Role.ADMIN and _is_last_active_admin(user):
             raise DomainError(
                 "At least one active admin must remain.",

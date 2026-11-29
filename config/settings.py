@@ -164,6 +164,10 @@ SPECTACULAR_SETTINGS = {
     "VERSION": os.environ.get("APP_VERSION", "0.1.0"),
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": True, "displayRequestDuration": True},
+    "ENUM_NAME_OVERRIDES": {
+        "RoleEnum": "apps.core.permissions.Role.CHOICES",
+        "AssignableRoleEnum": "apps.core.permissions.Role.ASSIGNABLE_CHOICES",
+    },
 }
 
 # Defaults for `python manage.py runserver` when no address is passed.

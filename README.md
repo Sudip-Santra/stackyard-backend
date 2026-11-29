@@ -129,6 +129,8 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
   form posts don't even carry the cookie.
 - Role checks are DRF permission classes in `apps/core/permissions.py` (admin, auditor, technician).
   Every endpoint requires authentication by default; public ones opt out explicitly.
+- Role assignment: admins grant only **Auditor** or **Technician** (brief §2). Admin accounts are
+  provisioned by `seed_demo`; their role can't be changed through the app.
 - Safeguards: admins can't change their own role or access; the last active admin can't be demoted
   or deactivated; removing access or resetting a password signs the user out everywhere.
 - Every sign-in, sign-out, user change, failure and permission denial is written to the activity log

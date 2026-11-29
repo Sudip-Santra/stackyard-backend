@@ -205,13 +205,36 @@ class UserAdminTests(Base):
         self.admin.refresh_from_db()
         self.assertEqual(self.admin.role, Role.ADMIN)
 
-    def test_last_active_admin_cannot_be_demoted_by_another_admin(self):
-        other = make_user("admin2", Role.ADMIN)
-        self.as_user(other).post(f"/api/users/{self.admin.id}/access", {"isActive": False}, format="json")
-        # admin2 is now the only active admin; admin1 can't sign in to demote them,
-        # and admin2 can't demote themselves.
-        res = self.as_user(other).patch(f"/api/users/{other.id}", {"role": "auditor"}, format="json")
+    def test_cannot_create_admin(self):
+        res = self.api.post(
+            "/api/users",
+            {"username": "boss2", "fullName": "B", "role": "admin", "password": "a-long-password-1"},
+            format="json",
+        )
         self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["fieldErrors"]["role"], "Only Auditor or Technician can be assigned.")
+        self.assertFalse(User.objects.filter(username="boss2").exists())
+
+    def test_cannot_promote_to_admin(self):
+        res = self.api.patch(f"/api/users/{self.tech.id}", {"role": "admin"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.tech.refresh_from_db()
+        self.assertEqual(self.tech.role, Role.TECHNICIAN)
+
+    def test_cannot_change_another_admins_role(self):
+        other = make_user("admin2", Role.ADMIN)
+        res = self.api.patch(f"/api/users/{other.id}", {"role": "auditor"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("provisioned at setup", res.json()["detail"])
+        other.refresh_from_db()
+        self.assertEqual(other.role, Role.ADMIN)
+        self.assertEqual(self.last_activity().action, "user_update_failed")
+
+    def test_admin_name_can_still_be_edited(self):
+        other = make_user("admin2", Role.ADMIN)
+        res = self.api.patch(f"/api/users/{other.id}", {"fullName": "Second Admin"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["role"], "admin")
 
     def test_remove_access_revokes_sessions(self):
         tech_client = self.as_user(self.tech)

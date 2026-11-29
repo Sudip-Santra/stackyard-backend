@@ -23,6 +23,12 @@ class Role:
     CHOICES = [(ADMIN, "Admin"), (AUDITOR, "Auditor"), (TECHNICIAN, "Technician")]
     LABELS = dict(CHOICES)
 
+    #: Roles an admin may grant from the app (brief §2: "assign auditor or
+    #: technician roles"). Admin accounts are provisioned by setup (seed_demo),
+    #: so a compromised admin session can't mint further admins.
+    ASSIGNABLE = (AUDITOR, TECHNICIAN)
+    ASSIGNABLE_CHOICES = [(AUDITOR, "Auditor"), (TECHNICIAN, "Technician")]
+
 
 class _RolePermission(BasePermission):
     allowed_roles: frozenset[str] = frozenset()

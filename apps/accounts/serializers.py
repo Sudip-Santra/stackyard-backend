@@ -34,10 +34,13 @@ class LoginResponseSerializer(serializers.Serializer):
     user = UserSerializer()
 
 
+_ASSIGNABLE_ERROR = {"invalid_choice": "Only Auditor or Technician can be assigned."}
+
+
 class UserCreateSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=30)
     fullName = serializers.CharField(max_length=80, trim_whitespace=True)
-    role = serializers.ChoiceField(choices=Role.CHOICES)
+    role = serializers.ChoiceField(choices=Role.ASSIGNABLE_CHOICES, error_messages=_ASSIGNABLE_ERROR)
     password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
 
     def validate_username(self, value: str) -> str:
@@ -51,7 +54,9 @@ class UserCreateSerializer(serializers.Serializer):
 
 class UserUpdateSerializer(serializers.Serializer):
     fullName = serializers.CharField(max_length=80, trim_whitespace=True, required=False)
-    role = serializers.ChoiceField(choices=Role.CHOICES, required=False)
+    role = serializers.ChoiceField(
+        choices=Role.ASSIGNABLE_CHOICES, required=False, error_messages=_ASSIGNABLE_ERROR
+    )
 
 
 class PasswordSerializer(serializers.Serializer):
