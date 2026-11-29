@@ -39,6 +39,7 @@ uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --reload   # ASGI, 
 | Variable       | Effect |
 | -------------- | ------ |
 | `HOST`, `PORT` | Default bind address for `manage.py runserver` when none is given. |
+| `WAREHOUSE_TIME_ZONE` | IANA zone for dashboard day boundaries (default `UTC`). |
 | `DATABASE_URL` | If set, used as the database (e.g. `postgres://user:pass@host:5432/stackyard`). |
 | `SQLITE_PATH`  | SQLite file used when `DATABASE_URL` is not set. Default: `./db.sqlite3`. |
 
@@ -88,6 +89,19 @@ look like `{"detail": "...", "fieldErrors": {"field": "message"}}`.
 | POST | `/api/warehouse/locations/{code}/unload` | admin, technician | Returns the pallet to A1; it leaves stock |
 | GET  | `/api/warehouse/movements?limit=20` | any signed-in | Recent shuttle movements |
 | GET  | `/api/shuttle` | any signed-in | Shuttle id, status, battery %, position |
+| GET  | `/api/dashboard` | admin, auditor | Occupied/free, utilization, units in stock, 24h movements, per-row occupancy, oldest pallet |
+| GET  | `/api/dashboard/history` | admin, auditor | Occupied vs free for the last 7 days (6 past days + today live) |
+
+### Occupancy history (dashboard chart)
+
+- **Past day D:** number of storage locations holding a pallet at the **end of D**
+  (23:59:59 in `WAREHOUSE_TIME_ZONE`, default `UTC`), i.e. pallets loaded at or before that
+  instant and not unloaded until after it. **Free** = 24 − occupied.
+- **Today:** the live count, identical to what the map shows.
+- Values are **derived from pallet load/unload times** in one aggregate query, not stored
+  separately, so history can never disagree with current state and needs no scheduled job.
+- The sample history comes from the reproducible demo stock in `seed_demo` (pallets that arrived
+  and left during the past week).
 
 ### Warehouse rules
 

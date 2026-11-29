@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.activity",
     "apps.warehouse",
     "apps.shuttle",
+    "apps.dashboard",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -177,3 +178,6 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 APP_VERSION = os.environ.get("APP_VERSION", "0.1.0")
+
+# Day boundaries for the dashboard's daily occupancy history (IANA name).
+WAREHOUSE_TIME_ZONE = os.environ.get("WAREHOUSE_TIME_ZONE", "UTC")

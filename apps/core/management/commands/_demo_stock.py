@@ -24,6 +24,14 @@ IN_STOCK = [
 
 # Pallets that came in and have already left (gives the movement log unloads).
 DEPARTED = [
+    ("PLT-0952", "8901234509521", "Cardboard tubes 1m", 300, "B2", 260, "technician", 150),
+    ("PLT-0958", "8901234509583", "Aluminium sheets 2mm", 80, "C1", 240, "technician", 130),
+    ("PLT-0961", "8901234509613", "Rubber gaskets kit", 500, "E1", 230, "admin", 118),
+    ("PLT-0965", "8901234509651", "Office chairs (flat-pack)", 24, "D2", 220, "technician", 100),
+    ("PLT-0970", "8901234509705", "Printer toner cartridges", 90, "A3", 210, "technician", 80),
+    ("PLT-0974", "8901234509743", "Water bottles 1L", 720, "C3", 200, "technician", 60),
+    ("PLT-0979", "8901234509798", "Extension cords 5m", 150, "E5", 190, "technician", 48),
+    ("PLT-0983", "8901234509835", "Shrink wrap rolls", 60, "D4", 180, "technician", 28),
     ("PLT-1016", "8901234500165", "Glass jars 500ml", 400, "E3", 120, "technician", 44),
     ("PLT-1019", "8901234500196", "Cable ties 300mm", 1000, "C5", 70, "technician", 22),
     ("PLT-1024", "8901234500240", "Packing foam sheets", 220, "D5", 30, "technician", 4),
